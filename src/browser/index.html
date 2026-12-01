@@ -1,0 +1,417 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Episode Renamer</title>
+<style>
+:root{color-scheme:light;--base:#eef2fa;--panel:#ffffff;--line:#d5deef;--muted:#465675;--ink:#172644;--accent:#254cbc;--radius:14px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--ink);font:18px "Trebuchet MS",sans-serif}
+button,input,select{font:inherit}
+button,select{cursor:pointer}
+button{color:inherit;background:#f2f5fc;border:1px solid #cad6ef;border-radius:8px;padding:10px 15px;white-space:nowrap;font-weight:bold}
+button:hover:not(:disabled){background:#e2eafe}
+button:disabled{opacity:.42;cursor:default}
+.primary{color:white;background:var(--accent);border-color:var(--accent)}
+.primary:hover:not(:disabled){background:#173894}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.shell{max-width:1450px;margin:auto;padding:0 clamp(16px,5vw,74px)}
+nav{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);min-height:64px;color:var(--muted)}
+nav span{display:flex;align-items:center;gap:10px}
+nav span::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
+nav button{background:transparent}
+header{display:flex;justify-content:space-between;align-items:end;gap:20px;padding:45px 0 32px}
+h1{font:normal clamp(40px,6vw,78px)/.95 Georgia,serif;letter-spacing:-.055em;margin:0 0 15px}
+h2{font-size:20px;margin:0}
+p{margin:0;color:var(--muted);line-height:1.55}
+.actions,.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.layout{display:grid;grid-template-columns:302px minmax(0,1fr);gap:16px}
+aside,.queue{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
+aside{padding:21px;align-self:start}
+aside h2{margin-bottom:20px}
+label.control{display:grid;gap:7px;color:var(--muted);font-size:16px;font-weight:bold;margin-bottom:15px}
+input:not([type=checkbox]),select{min-width:0;width:100%;border:1px solid #bccbeb;border-radius:7px;background:#f7f9ff;color:var(--ink);padding:10px}
+#pattern{font:15px Consolas,monospace}
+.preset-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}.preset-actions button{flex:1;padding-inline:9px}.numbers{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.season-option{display:flex;align-items:center;gap:8px;margin:0 0 15px;color:var(--muted);font-size:16px}
+.tokens{font:15px Consolas,monospace;color:var(--accent);line-height:1.65}
+.queue{overflow:hidden;min-height:340px}
+.queue-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px}
+.table-wrap{overflow:auto;max-height:58vh}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+thead{position:sticky;top:0;background:#e6edfb;z-index:1}
+th,td{text-align:left;padding:13px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+th{font-size:15px;color:#354b75}
+td{font-size:16px}
+th:first-child{width:40px}
+th:nth-child(3){width:82px}th:nth-child(4){width:82px}th [data-sort]{font:inherit;color:inherit;text-align:left;white-space:normal;padding:5px 6px;margin-left:-6px;background:transparent;border-color:transparent}th [data-sort]:hover{background:#d7e3fd}th [data-sort] span{font-size:.85em}
+th:last-child{width:150px}
+td:nth-child(4){font-family:Consolas,monospace}
+td:nth-child(5){color:var(--accent)}
+input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;cursor:pointer}
+.status{color:var(--muted)}
+.status.ready{color:var(--accent)}
+.empty{margin:12px;padding:48px 20px;text-align:center;border:2px dashed #b6c7ec;border-radius:10px}.queue.dragging .empty,.queue.dragging .table-wrap{background:#e8efff}.queue.dragging .empty{border-color:var(--accent)}
+.empty strong{font:26px Georgia,serif}
+.empty p{margin-top:8px}
+footer{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:20px 0 32px}
+#messages:not(:empty){margin-top:14px;white-space:pre-wrap;background:#e6edfb;border-radius:8px;padding:12px 15px}
+dialog{background:var(--panel);color:var(--ink);border:1px solid #becdef;border-radius:var(--radius);width:min(440px,92vw);padding:24px}
+dialog::backdrop{background:#13234599}
+dialog p{margin:12px 0 16px;overflow-wrap:anywhere}
+dialog .actions{justify-content:end;margin-top:16px}
+[hidden]{display:none!important}
+@media(max-width:850px){.layout{grid-template-columns:1fr}aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}aside h2,.tokens{grid-column:1/-1}aside h2,label.control,header{padding-top:28px;align-items:start;flex-direction:column}.table-wrap{max-height:65vh}}
+@media(max-width:520px){header .actions{width:100%}header .actions button{flex:1}th,td{padding:10px 6px}th:last-child{width:76px}th:nth-child(3),th:nth-child(4){width:57px}.queue-head{padding:12px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<nav><span>Local workspace</span><button id="exit">End session</button></nav>
+<header>
+<div><h1>Episode Renamer</h1><p>Preview new filenames, then rename your episodes in place.</p></div>
+<div class="actions"><button id="pickFolder">Add folder</button><button class="primary" id="pickFiles">Add files</button></div>
+</header>
+<main class="layout">
+<aside aria-labelledby="format-title">
+<h2 id="format-title">Naming format</h2>
+<label class="control">Preset
+<select id="preset"><option value="season">Season &amp; episode</option><option value="episode">Episode number</option><option value="custom">Custom</option><optgroup id="savedPresets" label="Saved presets" hidden></optgroup></select>
+</label>
+<label class="control">Filename pattern
+<input id="pattern" value="{title} S{season}E{episode}" maxlength="240" spellcheck="false">
+</label>
+<p class="tokens">{title} · {season} · {episode}</p>
+<div class="numbers">
+<label class="control"><span id="seasonLabel">Fallback season</span><input id="season" type="number" min="0" max="999" value="1"></label>
+<label class="control">Episode digits<input id="digits" type="number" min="1" max="9" value="2"></label>
+</div>
+<label class="season-option"><input id="keepDetectedSeason" type="checkbox" checked> Keep detected seasons</label>
+<p>The original extension stays attached.</p><div class="preset-actions"><button id="savePreset">Save preset</button><button id="deletePreset" disabled>Delete preset</button></div>
+</aside>
+<section class="queue" aria-labelledby="queue-title">
+<div class="queue-head"><h2 id="queue-title">Rename preview</h2><div class="tools"><button id="episode" disabled>Set episode</button><button id="clearSelected" disabled>Clear selected</button><button id="clearAll" disabled>Clear all</button></div></div>
+<div class="table-wrap">
+<table aria-label="File rename preview">
+<thead><tr>
+<th><input id="all" type="checkbox" aria-label="Select all rows"></th>
+<th><button data-sort="original" type="button">Original name <span aria-hidden="true">↕</span></button></th>
+<th><button data-sort="type" type="button">Type <span aria-hidden="true">↕</span></button></th>
+<th><button data-sort="episode" type="button">Episode <span aria-hidden="true">↕</span></button></th>
+<th><button data-sort="target" type="button">New name <span aria-hidden="true">↕</span></button></th>
+<th><button data-sort="status" type="button">Status <span aria-hidden="true">↕</span></button></th>
+</tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<div id="empty" class="empty"><strong>No files queued</strong><p>Drag videos or folders from File Explorer into this area.</p></div>
+</div>
+</section>
+</main>
+<p id="messages" role="status"></p>
+<footer><p id="count" aria-live="polite">0 files ready</p><div class="actions"><button id="undo" disabled>Undo last rename</button><button id="renameSelected" disabled>Rename selected</button><button id="rename" class="primary" disabled>Rename all ready</button></div></footer>
+</div>
+<dialog id="presetDialog" aria-labelledby="presetDialogTitle">
+<form method="dialog">
+<h2 id="presetDialogTitle">Save naming preset</h2>
+<p>Saving with an existing name replaces that preset.</p>
+<label class="control">Preset name<input id="presetName" maxlength="60" required autofocus></label>
+<div class="actions"><button id="cancelPreset" type="button">Cancel</button><button class="primary" type="submit" value="save">Save preset</button></div>
+</form>
+</dialog>
+<dialog id="episodeDialog">
+<form method="dialog">
+<h2>Set episode number</h2><p id="episodeFile"></p>
+<label class="control">Episode number<input id="episodeValue" autofocus inputmode="numeric" pattern="[0-9]{1,9}" maxlength="9" placeholder="Leave blank to detect automatically"></label>
+<div class="actions"><button id="cancelEpisode" type="button">Cancel</button><button class="primary" type="submit" value="save">Save episode</button></div>
+</form>
+</dialog>
+<dialog id="confirmDialog">
+<form method="dialog">
+<h2>Rename these files?</h2><p id="confirmCount"></p>
+<div class="actions"><button value="cancel" autofocus>Cancel</button><button class="primary" value="rename">Rename files</button></div>
+</form>
+</dialog>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+let savedPresets = [];
+const presets = {season:'{title} S{season}E{episode}',episode:'{title} - Episode {episode}'};
+const selected = new Set();
+const previewOrder = new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+const sortButtons = document.querySelectorAll('th [data-sort]');
+let sortKey = null;
+let sortDirection = 1;
+let rows = [], pending = false, ended = false, version = 0, previewed = 0;
+const pickerActions = new Set(['pickFiles','pickFolder']);
+let dropZoneActive = false;
+let lastDragSignal = 0;
+let armingDropZone = false;
+let undoCount = 0;
+let rowSnapshot = '';
+
+function updateButtons() {
+  byId('deletePreset').disabled = ended || pending || !byId('preset').value.startsWith('saved:');
+  const ready = rows.filter(row => row.ready).length;
+  const files = rows.filter(row => !row.isFolder).length;
+  const folders = rows.length - files;
+  byId('count').textContent = ready + ' ready / ' + files + (files === 1 ? ' file' : ' files')
+    + (folders ? ' · ' + folders + (folders === 1 ? ' folder' : ' folders') : '');
+  byId('undo').disabled = ended || pending || undoCount === 0;
+  const renameBlocked = ended || pending || previewed !== version;
+  byId('rename').disabled = renameBlocked || ready === 0;
+  byId('renameSelected').disabled = renameBlocked || !rows.some(row => row.ready && selected.has(row.id));
+  byId('episode').disabled = ended || pending || selected.size !== 1 || !rows.some(row => !row.isFolder && selected.has(row.id));
+  byId('clearSelected').disabled = ended || pending || selected.size === 0;
+  byId('clearAll').disabled = ended || pending || rows.length === 0;
+  byId('all').disabled = ended || rows.length === 0;
+  byId('all').checked = rows.length > 0 && selected.size === rows.length;
+  byId('all').indeterminate = selected.size > 0 && selected.size < rows.length;
+  for (const id of ['pickFiles','pickFolder','exit','pattern','preset','season','digits','keepDetectedSeason','savePreset']) {
+    byId(id).disabled = ended || pending;
+  }
+}
+
+function comparePreviewRows(a,b) {
+  const left = sortKey === 'status' && a.isFolder ? null : a[sortKey];
+  const right = sortKey === 'status' && b.isFolder ? null : b[sortKey];
+  if (left == null && right != null) return 1;
+  if (right == null && left != null) return -1;
+  return sortDirection * previewOrder.compare(left ?? '',right ?? '')
+    || previewOrder.compare(a.original,b.original);
+}
+
+function render() {
+  byId('empty').hidden = rows.length > 0;
+  const body = document.createDocumentFragment();
+  const ordered = sortKey ? [...rows].sort(comparePreviewRows) : rows;
+  for (const row of ordered) {
+    const tr = document.createElement('tr');
+    const select = document.createElement('input');
+    select.type = 'checkbox';
+    select.checked = selected.has(row.id);
+    select.setAttribute('aria-label','Select ' + row.original);
+    select.addEventListener('change', () => {
+      if (select.checked) selected.add(row.id);
+      else selected.delete(row.id);
+      updateButtons();
+    });
+    tr.insertCell().append(select);
+    for (const value of [row.original,row.type,row.episode,row.target,row.status]) {
+      tr.insertCell().textContent = value ?? '—';
+    }
+    tr.cells[1].title = row.id;
+    tr.cells[5].className = row.ready ? 'status ready' : 'status';
+    body.append(tr);
+  }
+  byId('rows').replaceChildren(body);
+  updateButtons();
+}
+
+async function send(action, extra = {}) {
+  if (ended || pending) return;
+  const requestedVersion = version;
+  const background = action === 'preview' || action === 'armDropZone';
+  pending = !background;
+  updateButtons();
+  if (pickerActions.has(action)) byId('messages').textContent = 'Choose files in the Windows picker.';
+  try {
+    const response = await fetch('api', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action,pattern:byId('pattern').value,
+        season:Number(byId('season').value),digits:Number(byId('digits').value),
+        keepDetectedSeason:byId('keepDetectedSeason').checked,...extra})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    if (requestedVersion !== version || (background && pending)) return;
+    if (action === 'exit') {
+      ended = true;
+      byId('messages').textContent = 'Session ended. You can close this tab.';
+    } else {
+      dropZoneActive = data.dropZoneActive;
+      document.querySelector('.queue').classList.toggle('dragging', dropZoneActive);
+      undoCount = data.undoCount;
+      if (data.presets) renderPresets(data.presets, data.savedPreset);
+      const snapshot = JSON.stringify(data.rows);
+      const changed = snapshot !== rowSnapshot;
+      rowSnapshot = snapshot;
+      rows = data.rows;
+      previewed = requestedVersion;
+      const available = new Set(rows.map(row => row.id));
+      for (const id of selected) if (!available.has(id)) selected.delete(id);
+      if (!background || data.messages.length) byId('messages').textContent = data.messages.join('\n');
+      if (changed) render();
+    }
+  } catch (error) {
+    byId('messages').textContent = error.message === 'Failed to fetch'
+      ? 'The local session ended. Reopen the Episode Renamer launcher to start again.' : error.message;
+  } finally {
+    if (!background) pending = false;
+    updateButtons();
+  }
+}
+
+let debounce;
+function schedulePreview() {
+  version++;
+  updateButtons();
+  clearTimeout(debounce);
+  debounce = setTimeout(() => send('preview'), 150);
+}
+for (const id of ['pattern','season','digits']) {
+  byId(id).addEventListener('input', () => {
+    if (id === 'pattern') byId('preset').value = 'custom';
+    schedulePreview();
+  });
+}
+byId('keepDetectedSeason').addEventListener('change', () => {
+  byId('seasonLabel').textContent = byId('keepDetectedSeason').checked ? 'Fallback season' : 'Season';
+  schedulePreview();
+});
+function renderPresets(entries, savedName) {
+  savedPresets = entries;
+  const previous = byId('preset').value;
+  const group = byId('savedPresets');
+  group.replaceChildren(...entries.map(entry => new Option(entry.name, 'saved:' + entry.name)));
+  group.hidden = entries.length === 0;
+  byId('preset').value = savedName ? 'saved:' + savedName : previous;
+  if (!byId('preset').value) byId('preset').value = 'custom';
+}
+
+
+byId('savePreset').onclick = () => {
+  const active = byId('preset').value;
+  byId('presetName').value = active.startsWith('saved:') ? active.slice(6) : '';
+  byId('presetDialog').returnValue = '';
+  byId('presetDialog').showModal();
+};
+byId('deletePreset').onclick = () => {
+  const name = byId('preset').value.slice(6);
+  if (name && window.confirm('Delete the saved preset “' + name + '”?')) {
+    send('deletePreset',{presetName:name});
+  }
+};
+byId('cancelPreset').onclick = () => byId('presetDialog').close('cancel');
+byId('presetDialog').onclose = () => {
+  if (byId('presetDialog').returnValue === 'save') {
+    send('savePreset',{presetName:byId('presetName').value});
+  }
+};
+
+byId('preset').addEventListener('change', () => {
+  updateButtons();
+  const saved = savedPresets.find(entry => 'saved:' + entry.name === byId('preset').value);
+  if (saved) {
+    byId('pattern').value = saved.pattern;
+    byId('season').value = saved.season;
+    byId('digits').value = saved.digits;
+    byId('keepDetectedSeason').checked = saved.keepDetectedSeason;
+    byId('keepDetectedSeason').dispatchEvent(new Event('change'));
+    return;
+  }
+  const preset = presets[byId('preset').value];
+  if (preset) { byId('pattern').value = preset; schedulePreview(); }
+  else byId('pattern').focus();
+});
+for (const id of ['pickFiles','pickFolder','exit']) byId(id).onclick = () => send(id);
+for (const button of sortButtons) {
+  button.onclick = () => {
+    const key = button.dataset.sort;
+    sortDirection = sortKey === key ? -sortDirection : 1;
+    sortKey = key;
+    for (const headerButton of sortButtons) {
+      const active = headerButton === button;
+      headerButton.querySelector('span').textContent = active ? (sortDirection === 1 ? '↑' : '↓') : '↕';
+      if (active) headerButton.parentElement.setAttribute('aria-sort',sortDirection === 1 ? 'ascending' : 'descending');
+      else headerButton.parentElement.removeAttribute('aria-sort');
+    }
+    render();
+  };
+}
+byId('all').onchange = event => {
+  selected.clear();
+  if (event.target.checked) for (const row of rows) selected.add(row.id);
+  render();
+};
+byId('clearSelected').onclick = () => send('clearSelected',{ids:[...selected]});
+byId('clearAll').onclick = () => send('clearAll');
+let episodeId;
+byId('episode').onclick = () => {
+  episodeId = [...selected][0];
+  const row = rows.find(row => row.id === episodeId);
+  byId('episodeFile').textContent = row.original;
+  byId('episodeValue').value = row.episode ?? '';
+  byId('episodeDialog').returnValue = '';
+  byId('episodeDialog').showModal();
+};
+byId('cancelEpisode').onclick = () => byId('episodeDialog').close('cancel');
+byId('episodeDialog').onclose = () => {
+  if (byId('episodeDialog').returnValue === 'save') {
+    send('episode',{ids:[episodeId],episode:byId('episodeValue').value});
+  }
+};
+byId('undo').onclick = () => send('undo');
+let renameRequest;
+function confirmRename(selectedOnly) {
+  const ready = rows.filter(row => row.ready && (!selectedOnly || selected.has(row.id)));
+  renameRequest = {
+    confirmed:Object.fromEntries(ready.map(row => [row.id,row.target]))
+  };
+  if (selectedOnly) renameRequest.ids = [...selected];
+  const skipped = selectedOnly ? selected.size - ready.length : 0;
+  const count = ready.length === 1 ? '1 file' : ready.length + ' files';
+  byId('confirmCount').textContent = count + ' will be renamed in place.'
+    + (skipped ? ' ' + skipped + ' checked entries are unavailable to rename.' : '');
+  byId('confirmDialog').returnValue = '';
+  byId('confirmDialog').showModal();
+}
+byId('rename').onclick = () => confirmRename(false);
+byId('renameSelected').onclick = () => confirmRename(true);
+byId('confirmDialog').onclose = () => {
+  if (byId('confirmDialog').returnValue === 'rename') send('rename',renameRequest);
+};
+
+updateButtons();
+send('presets');
+let lastRefresh = Date.now();
+setInterval(() => {
+  if (ended || pending || armingDropZone || document.querySelector('dialog[open]')) return;
+  if (dropZoneActive || Date.now() - lastDragSignal < 1500
+      || (!document.hidden && Date.now() - lastRefresh >= 60000)) {
+    lastRefresh = Date.now();
+    send('preview');
+  }
+}, 350);
+document.addEventListener('dragover', async event => {
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  const zone = rows.length ? document.querySelector('.table-wrap') : byId('empty');
+  const box = zone.getBoundingClientRect();
+  const x = event.clientX, y = event.clientY;
+  const inside = x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+  event.dataTransfer.dropEffect = inside ? 'copy' : 'none';
+  if (ended || pending || dropZoneActive || armingDropZone || document.querySelector('dialog[open]')) return;
+  // Arm before the pointer crosses the edge so the Windows target is ready on entry.
+  const approach = 85;
+  if (x < box.left - approach || x >= box.right + approach
+      || y < box.top - approach || y >= box.bottom + approach) return;
+  lastDragSignal = Date.now();
+  armingDropZone = true;
+  const pixels = distance => Math.round(distance * window.devicePixelRatio);
+  try {
+    await send('armDropZone',{
+      dropLeft:pixels(box.left - x), dropTop:pixels(box.top - y),
+      dropWidth:pixels(box.width), dropHeight:pixels(box.height)
+    });
+  } finally { armingDropZone = false; }
+});
+document.addEventListener('drop', event => {
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  if (event.target.closest('.table-wrap') && !ended) {
+    byId('messages').textContent = 'Hold the files over the drop area briefly before releasing, or use Add files or Add folder.';
+  }
+});
+</script>
+</body>
+</html>
