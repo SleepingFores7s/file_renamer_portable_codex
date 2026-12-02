@@ -2,6 +2,10 @@
 
 Batch-rename TV episodes on Windows. The portable executable opens the app in your default browser and works offline.
 
+## AI disclaimer
+
+This project was built with the help of OpenAI Codex. I originally made it for personal use and decided to share it publicly in case anyone else needs a tool to batch-rename TV episodes.
+
 ## Download and run
 
 1. Open [File Renamer Portable.exe](dist/File%20Renamer%20Portable.exe) on GitHub and click **Download raw file**.
